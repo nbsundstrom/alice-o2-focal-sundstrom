@@ -11,7 +11,8 @@
 
 o2_add_library(FOCALWorkflow
     SOURCES src/RawDecoderSpec.cxx
-    PUBLIC_LINK_LIBRARIES O2::Framework O2::DataFormatsFOCAL O2::ITSMFTReconstruction O2::FOCALReconstruction)
+            src/PixelDigitWriterSpec.cxx
+    PUBLIC_LINK_LIBRARIES O2::Framework O2::DPLUtils O2::DataFormatsFOCAL O2::DataFormatsITSMFT O2::SimulationDataFormat O2::ITSMFTReconstruction O2::FOCALReconstruction)
 
 o2_add_executable(raw-decoder-workflow
     COMPONENT_NAME focal
