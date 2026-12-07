@@ -17,6 +17,7 @@
 #include "DetectorsBase/Detector.h"
 #include "FOCALBase/Hit.h"
 #include "FOCALBase/Geometry.h"
+#include "FOCALBase/PixelGeometryTGeo.h"
 #include "TGeoManager.h"
 
 class FairVolume;
@@ -173,6 +174,12 @@ class Detector : public o2::base::DetImpl<Detector>
   /// \brief Generate ECAL geometry
   void CreateECALGeometry();
 
+  /// \brief Build the pixel layers (ALPIDE strings on aluminium carrier) in the
+  /// envelope of the PixelLayer composition
+  /// \return layers index-aligned with the module volumes: FOCAL-O, FOCAL-I, FOCAL-O
+  /// middle row, FOCAL-I middle row
+  std::vector<TGeoVolume*> createPixelLayers(const Composition& envelope);
+
   /// \brief Add new superparent to the container
   /// \param trackID Track ID of the superparent
   /// \param pdg PDG code of the superparent
@@ -199,7 +206,6 @@ class Detector : public o2::base::DetImpl<Detector>
 
   int mMedSensHCal = 0;    //!<! Sensitive Medium for HCal
   int mMedSensECalPad = 0; //!<! Sensitive Medium for ECal Pads
-  int mMedSensECalPix = 0; //!<! Sensitive Medium for ECal Pixels
 
   std::vector<const Composition*> mGeoCompositions; //!<! list of FOCAL compositions
 
@@ -217,6 +223,7 @@ class Detector : public o2::base::DetImpl<Detector>
 
   std::vector<std::string> mSensitive; //!<! List of sensitive volumes
   int mVolumeIDScintillator = -1;      //!<! Volume ID of the scintillator volume
+  int mVolumeIDPixelSensor = -1;       //!<! Volume ID of the ALPIDE sensor in the pixel layers
 
   template <typename Det>
   friend class o2::base::DetImpl;
