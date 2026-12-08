@@ -19,6 +19,11 @@
 
 #if defined(__CUDACC__) && !defined(__clang__) && !defined(GPUCA_GPUCODE_COMPILEKERNELS) && !defined(GPUCA_GPUCODE_HOSTONLY)
 #include <sm_20_atomic_functions.h>
+#include <cuda_fp16.h>
+#endif
+
+#if defined(__HIPCC__) && !defined(GPUCA_GPUCODE_COMPILEKERNELS) && !defined(GPUCA_GPUCODE_HOSTONLY)
+#include <hip/hip_fp16.h>
 #endif
 
 #if !defined(GPUCA_GPUCODE_DEVICE)
@@ -27,6 +32,9 @@
 #include <atomic>
 #include <limits>
 #include <cstring>
+#if __cplusplus >= 202302L && __has_include(<stdfloat>)
+#include <stdfloat>
+#endif
 #endif
 
 #if !defined(GPUCA_GPUCODE_COMPILEKERNELS) && (!defined(GPUCA_GPUCODE_DEVICE) || defined(__CUDACC__) || defined(__HIPCC__))
@@ -48,7 +56,13 @@ namespace o2::gpu
 class GPUCommonMath
 {
  public:
-  GPUd() static float2 MakeFloat2(float x, float y); // TODO: Find better appraoch that is constexpr
+#if (defined(GPUCA_GPUCODE_DEVICE) && !defined(__CPUDEVICE__)) || defined(__CUDACC__)
+  using half_t = half;
+#elif __cplusplus >= 202302L && defined(__STDCPP_FLOAT16_T__)
+  using half_t = std::float16_t;
+#else
+  using half_t = _Float16;
+#endif
 
   template <class T>
   GPUhd() constexpr static T Min(const T x, const T y)
@@ -106,6 +120,7 @@ class GPUCommonMath
   GPUd() constexpr static double Copysignd(double x, double y);
   GPUd() constexpr static float TwoPi() { return 6.2831853f; }
   GPUd() constexpr static float Pi() { return 3.1415927f; }
+  GPUd() constexpr static float Deg2Rad() { return Pi() / 180.f; }
   GPUd() constexpr static float Round(float x);
   GPUd() constexpr static float Floor(float x) { return GPUCA_CHOICE(floorf(x), floorf(x), floor(x)); }
   GPUd() static uint32_t Float2UIntReint(const float& x);
@@ -219,6 +234,19 @@ class GPUCommonMath
 
 typedef GPUCommonMath CAMath;
 
+#ifdef __CUDACC__
+template <>
+GPUhd() half GPUCommonMath::Min(const half x, const half y) // BUG: CUDA __hmin / __hmax is not constexpr, fix once fixed in CUDA
+{
+  return __hmin(x, y);
+}
+template <>
+GPUhd() half GPUCommonMath::Max(const half x, const half y)
+{
+  return __hmax(x, y);
+}
+#endif
+
 template <typename... Args>
 GPUhdi() constexpr float GPUCommonMath::Sum2(float w, Args... args)
 {
@@ -259,17 +287,6 @@ GPUdi() constexpr T GPUCommonMath::nextMultipleOf(T val)
   } else {
     return (val + I - 1) & ~(T)(I - 1);
   }
-  return 0; // BUG: Cuda complains about missing return value with constexpr if
-}
-
-GPUdi() float2 GPUCommonMath::MakeFloat2(float x, float y)
-{
-#if !defined(GPUCA_GPUCODE) || defined(__OPENCL__) || defined(__OPENCL_HOST__) || defined(__METAL__) || defined(__METAL_HOST__) || defined(__CPUDEVICE__)
-  float2 ret = {x, y};
-  return ret;
-#else
-  return make_float2(x, y);
-#endif // GPUCA_GPUCODE
 }
 
 GPUdi() constexpr float GPUCommonMath::Modf(float x, float y) { return GPUCA_CHOICE(fmodf(x, y), fmodf(x, y), fmod(x, y)); }
@@ -412,7 +429,7 @@ GPUdi() constexpr uint32_t GPUCommonMath::Ctz(uint32_t x)
 
 GPUdi() constexpr uint32_t GPUCommonMath::Popcount(uint32_t x)
 {
-#if (defined(__GNUC__) || defined(__clang__) || defined(__CUDACC__) || defined(__HIPCC__)) && !defined(__OPENCL__) // TODO: remove OPENCL when reported SPIR-V bug is fixed
+#if (defined(__GNUC__) || defined(__clang__) || defined(__CUDACC__) || defined(__HIPCC__))
   // use builtin if available
   return GPUCA_CHOICE(__builtin_popcount(x), __popc(x), __builtin_popcount(x));
 #else
@@ -452,7 +469,7 @@ GPUdi() constexpr uint32_t GPUCommonMath::Ctz64(uint64_t x)
 
 GPUdi() constexpr uint32_t GPUCommonMath::Popcount64(uint64_t x)
 {
-#if (defined(__GNUC__) || defined(__clang__) || defined(__CUDACC__) || defined(__HIPCC__)) && !defined(__OPENCL__) // TODO: remove OPENCL when reported SPIR-V bug is fixed
+#if (defined(__GNUC__) || defined(__clang__) || defined(__CUDACC__) || defined(__HIPCC__))
   // use builtin if available
   return GPUCA_CHOICE(__builtin_popcountll(x), __popcll(x), __builtin_popcountll(x));
 #else

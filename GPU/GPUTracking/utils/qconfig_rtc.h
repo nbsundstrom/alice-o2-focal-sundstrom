@@ -18,20 +18,16 @@
 #include "qconfig.h"
 #include "qconfig_helpers.h"
 
-#ifndef qon_mxstr
-#define qon_mstr(a) #a
-#define qon_mxstr(a) qon_mstr(a)
-#endif
-#ifndef qon_mxcat
-#define qon_mcat(a, b) a##b
-#define qon_mxcat(a, b) qon_mcat(a, b)
-#endif
-
 template <class T>
-static std::string qConfigPrintRtc(const T& tSrc, bool useConstexpr)
+static std::string qConfigPrintRtc(const T& tSrc, bool useConstexpr, bool gpuConstexprArrayInConstantMem) // gpuConstexprArrayInConstantMem: put the values of constexpr arrays in GPUconstexpr() arrays at namespace scope (needed for CUDA / HIP), instead of static constexpr members
 {
   std::stringstream out;
   out << std::hexfloat;
+  if (useConstexpr && gpuConstexprArrayInConstantMem) {
+#define QCONFIG_PRINT_RTC_ARRAYS
+#include "qconfig_internal.h"
+#undef QCONFIG_PRINT_RTC_ARRAYS
+  }
 #define QCONFIG_PRINT_RTC
 #include "qconfig_internal.h"
 #undef QCONFIG_PRINT_RTC
